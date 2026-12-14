@@ -15,6 +15,7 @@ comparison on Premium, Total Retained, TCOR, and Tail Value at Risk (TVaR).
 Author: Ariel Farzan
 """
 
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -22,7 +23,8 @@ import matplotlib.pyplot as plt
 
 RNG = np.random.default_rng(42)      # reproducible
 N_YEARS = 100_000                    # simulated years
-DATA = "Loss_Run_20241231.xlsx"
+HERE = Path(__file__).resolve().parent
+DATA = HERE / "Loss_Run_20241231.xlsx"
 
 
 # ----------------------------------------------------------------------
@@ -64,37 +66,31 @@ def pareto_from_mean_cv(mean, cv, size, rng):
     """Sample a Pareto(alpha, xm) parameterised by target mean and CV."""
     # CV^2 = 1 / (alpha*(alpha-2))  ->  solve for alpha (> 2)
     cv2 = cv ** 2
-    alpha = (1 + np.sqrt(1 + 4 / cv2)) / 2 + 1
+    alpha = 1 + np.sqrt(1 + 1 / cv2)
     # mean = alpha*xm/(alpha-1)  ->  xm
     xm = mean * (alpha - 1) / alpha
     u = rng.random(size)
-    return xm / (u ** (1 / alpha))      # inverse-CDF sample
+    return xm / ((1 - u) ** (1 / alpha))      # inverse-CDF sample
+
+
+def draw_events(counts, sampler):
+    """One row per loss event: which year it hit, and how big it was."""
+    years = np.repeat(np.arange(len(counts)), counts)
+    return years, sampler(len(years))
 
 
 def simulate(fire_dist, fire_params, n_years=N_YEARS, rng=RNG):
-    # --- Fire ---
-    n_fire = rng.poisson(15, n_years)
-    fire_agg = np.array([
-        fire_dist.rvs(*fire_params, size=k, random_state=rng).sum() if k else 0.0
-        for k in n_fire
-    ])
-
-    # --- Named Windstorm: P(2)=.4, P(3)=.2, P(4)=.2, P(5)=.2 ---
-    nws_counts = rng.choice([2, 3, 4, 5], size=n_years, p=[.4, .2, .2, .2])
-    nws_agg = np.array([
-        pareto_from_mean_cv(794_000, 3.7, k, rng).sum() for k in nws_counts
-    ])
-
-    # --- Earthquake: P(0)=.6, P(1)=.2, P(2)=.1, P(3)=.1 ---
-    eq_counts = rng.choice([0, 1, 2, 3], size=n_years, p=[.6, .2, .1, .1])
-    eq_agg = np.array([
-        pareto_from_mean_cv(10_670_000, 34.5, k, rng).sum() if k else 0.0
-        for k in eq_counts
-    ])
-
-    total = fire_agg + nws_agg + eq_agg
-    return pd.DataFrame({"Fire": fire_agg, "NWS": nws_agg,
-                         "EQ": eq_agg, "Total": total})
+    events = {
+        "Fire": draw_events(rng.poisson(15, n_years),
+                            lambda n: fire_dist.rvs(*fire_params, size=n, random_state=rng)),
+        "NWS":  draw_events(rng.choice([2, 3, 4, 5], n_years, p=[.4, .2, .2, .2]),
+                            lambda n: pareto_from_mean_cv(794_000, 3.7, n, rng)),
+        "EQ":   draw_events(rng.choice([0, 1, 2, 3], n_years, p=[.6, .2, .1, .1]),
+                            lambda n: pareto_from_mean_cv(10_670_000, 34.5, n, rng)),
+    }
+    sim = pd.DataFrame({p: np.bincount(yr, x, n_years) for p, (yr, x) in events.items()})
+    sim["Total"] = sim.sum(axis=1)
+    return sim, events
 
 
 # ----------------------------------------------------------------------
@@ -112,35 +108,34 @@ PROGRAMS = {
 }
 
 
-def retained_total(sim, prog, rng=RNG):
-    """
-    Approximate annual policyholder-retained loss under one program.
-    Fire is excess of a per-occurrence retention; NWS/EQ have no retention but
-    per-occurrence (and possibly aggregate) limits. Coinsurance applies within
-    the insured fire layer. This mirrors the case's Total Retained definition:
-    retention layer + excess-of-limits.
-    """
-    ret = prog["retention"]
-    # Fire: policyholder keeps the retention layer + coinsurance share of insured layer
-    fire_insured = np.clip(sim["Fire"].values - ret, 0, prog["fire_limit"])
-    fire_retained = np.minimum(sim["Fire"].values, ret) \
-        + fire_insured * prog["fire_coins"] \
-        + np.clip(sim["Fire"].values - ret - prog["fire_limit"], 0, None)
+def retained_total(events, prog, n_years=N_YEARS):
+    """Policyholder-retained loss per year, applying terms to EACH occurrence."""
+    per_year = lambda yr, x: np.bincount(yr, x, n_years)
 
-    # NWS: no retention; insurer covers up to occurrence/aggregate limit
-    nws_cap = prog["nws_agg"] if prog["nws_agg"] else prog["nws_occ"]
-    nws_retained = np.clip(sim["NWS"].values - nws_cap, 0, None)
+    # Fire: retention and coinsurance apply claim by claim
+    yr, x = events["Fire"]
+    R, L, c = prog["retention"], prog["fire_limit"], prog["fire_coins"]
+    kept = np.minimum(x, R) + np.clip(x - R, 0, L) * c + np.clip(x - R - L, 0, None)
+    fire_ret = per_year(yr, kept)
 
-    # EQ: no retention; insurer covers up to occurrence limit
-    eq_retained = np.clip(sim["EQ"].values - prog["eq_occ"], 0, None)
+    # NWS: per-occurrence limit, then optional annual aggregate on what insurer pays
+    yr, x = events["NWS"]
+    paid = per_year(yr, np.minimum(x, prog["nws_occ"]))
+    nws_ret = per_year(yr, x) - paid
+    if prog["nws_agg"]:
+        nws_ret += np.clip(paid - prog["nws_agg"], 0, None)
 
-    return fire_retained + nws_retained + eq_retained
+    # EQ: per-occurrence limit
+    yr, x = events["EQ"]
+    eq_ret = per_year(yr, np.clip(x - prog["eq_occ"], 0, None))
+
+    return fire_ret + nws_ret + eq_ret
 
 
-def program_metrics(sim):
+def program_metrics(events):
     rows = []
     for name, prog in PROGRAMS.items():
-        retained = retained_total(sim, prog)
+        retained = retained_total(events, prog)
         avg_ret = retained.mean()
         med_ret = np.median(retained)
         tvar95 = retained[retained >= np.quantile(retained, 0.95)].mean()
@@ -154,7 +149,7 @@ def program_metrics(sim):
 # ----------------------------------------------------------------------
 # 5. EXHIBITS
 # ----------------------------------------------------------------------
-def make_exhibits(sim, fit_table, outdir="/home/claude"):
+def make_exhibits(sim, fit_table, outdir=HERE):
     # Loss distribution by peril
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
     for ax, col, color in zip(axes.flat, ["Fire", "NWS", "EQ", "Total"],
@@ -169,7 +164,7 @@ def make_exhibits(sim, fit_table, outdir="/home/claude"):
         ax.axvline(np.quantile(data, .95), color="gray", ls=":", lw=1,
                    label=f"95th ${np.quantile(data,.95):.1f}M")
         ax.legend(fontsize=8)
-    fig.suptitle("Montgomery Realty — Simulated Annual Aggregate Losses by Peril",
+    fig.suptitle("Montgomery Realty: Simulated Annual Aggregate Losses by Peril",
                  fontsize=14, fontweight="bold")
     fig.tight_layout()
     fig.savefig(f"{outdir}/exhibit_losses_by_peril.png", dpi=150, bbox_inches="tight")
@@ -185,14 +180,14 @@ if __name__ == "__main__":
           f"(mean ${fire.mean():,.0f}, median ${np.median(fire):,.0f}).\n")
 
     fit_table, best, (best_dist, best_params) = fit_severity(fire)
-    print("SEVERITY FIT — Fire losses")
+    print("SEVERITY FIT: Fire losses")
     print(fit_table.to_string(index=False,
           formatters={"AIC": "{:.1f}".format, "KS_D": "{:.4f}".format,
                       "KS_p": "{:.4f}".format}))
     print(f"\nSelected severity distribution: {best} "
           f"(lowest AIC, passes KS).\n")
 
-    sim = simulate(best_dist, best_params)
+    sim, events = simulate(best_dist, best_params)
     summary = sim.agg(["mean", "median", "std"]).T
     summary["p95"] = sim.quantile(0.95)
     summary["p99"] = sim.quantile(0.99)
@@ -201,7 +196,7 @@ if __name__ == "__main__":
         float_format=lambda x: f"{x:,.2f}"))
     print()
 
-    metrics = program_metrics(sim)
+    metrics = program_metrics(events)
     print("INSURANCE PROGRAM COMPARISON ($)")
     print(metrics.to_string(index=False,
           float_format=lambda x: f"{x:,.0f}"))

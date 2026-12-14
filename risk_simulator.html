@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Catastrophe Risk Simulator — Ariel Farzan</title>
+<title>Catastrophe Risk Simulator | Ariel Farzan</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
@@ -83,7 +83,7 @@
     <div class="eyebrow">Interactive Model · Catastrophe Risk</div>
     <h1>Catastrophe Loss Simulator</h1>
     <p>Move the assumptions and watch a live Monte Carlo re-price the risk. The same engine behind the case
-    study — now in your hands. Built by Ariel Farzan.</p>
+    study, now in your hands. Built by Ariel Farzan.</p>
   </div>
 </header>
 
@@ -104,7 +104,7 @@
     <div class="ctrl">
       <div class="ctrl-head"><span class="ctrl-label">Fire severity scale</span><span class="ctrl-val" id="v_sev">1.0×</span></div>
       <input type="range" id="s_sev" min="0.5" max="2" value="1" step="0.05">
-      <div class="hint">Scales the fitted Lognormal severity — stress-test larger or smaller losses.</div>
+      <div class="hint">Scales the fitted Lognormal severity to stress-test larger or smaller losses.</div>
     </div>
 
     <div class="ctrl">
@@ -134,10 +134,10 @@
   <!-- RESULTS -->
   <div class="results">
     <div class="kpis">
-      <div class="kpi"><div class="v" id="k_mean">—</div><div class="l">Mean Annual Loss</div></div>
-      <div class="kpi"><div class="v" id="k_p95">—</div><div class="l">95th Pct (1-in-20)</div></div>
-      <div class="kpi"><div class="v" id="k_p99">—</div><div class="l">99th Pct (1-in-100)</div></div>
-      <div class="kpi"><div class="v" id="k_max">—</div><div class="l">Worst Simulated Year</div></div>
+      <div class="kpi"><div class="v" id="k_mean">...</div><div class="l">Mean Annual Loss</div></div>
+      <div class="kpi"><div class="v" id="k_p95">...</div><div class="l">95th Pct (1-in-20)</div></div>
+      <div class="kpi"><div class="v" id="k_p99">...</div><div class="l">99th Pct (1-in-100)</div></div>
+      <div class="kpi"><div class="v" id="k_max">...</div><div class="l">Worst Simulated Year</div></div>
     </div>
 
     <div class="chartcard">
@@ -147,7 +147,7 @@
       </div>
       <div class="chartbox"><canvas id="histChart"></canvas></div>
       <div class="note"><b>The shape is the story.</b> The body shows what a normal year costs; the long right tail is the rare
-      catastrophic year that drives insurance decisions. Push earthquake likelihood up and watch the tail stretch — that's
+      catastrophic year that drives insurance decisions. Push earthquake likelihood up and watch the tail stretch. That's
       exactly the exposure a median-based view hides.</div>
     </div>
 
@@ -159,14 +159,14 @@
         <tbody></tbody>
       </table>
       <div class="note">Recommendation logic is live: the program with the lowest <b>Total Cost of Risk</b> is flagged automatically.
-      Stress the assumptions hard enough and the optimal program changes — which is the whole point of modeling the tail.</div>
+      Stress the assumptions hard enough and the optimal program changes, which is the whole point of modeling the tail.</div>
     </div>
   </div>
 
 </div>
 
 <footer>
-  <div><b>Catastrophe Loss Simulator</b> — a working demonstration of stochastic risk modeling. Originated from a Runner-Up Aon-sponsored case competition analysis.</div>
+  <div><b>Catastrophe Loss Simulator</b>: a working demonstration of stochastic risk modeling. Originated from a Runner-Up Aon-sponsored case competition analysis.</div>
   <div style="text-align:right;"><b>Ariel Farzan</b><br><span style="font-size:10px;">ArielFarzan@ucla.edu</span></div>
 </footer>
 </div>
@@ -178,44 +178,48 @@ function poisson(l){ let L=Math.exp(-l),k=0,p=1; do{k++;p*=Math.random();}while(
 // fitted fire Lognormal params (from real data): meanlog, sdlog
 const FIRE_MU=12.4, FIRE_SIG=1.45;
 // Pareto sampler from mean & CV
-function paretoSample(mean,cv){ const cv2=cv*cv; const alpha=(1+Math.sqrt(1+4/cv2))/2+1; const xm=mean*(alpha-1)/alpha; return xm/Math.pow(Math.random(),1/alpha); }
 function pick(vals,probs){ const r=Math.random(); let c=0; for(let i=0;i<vals.length;i++){c+=probs[i]; if(r<=c)return vals[i];} return vals[vals.length-1]; }
 
 let perils={fire:true,nws:true,eq:true};
 
+function paretoSample(mean,cv){ const alpha=1+Math.sqrt(1+1/(cv*cv)); const xm=mean*(alpha-1)/alpha; return xm/Math.pow(1-Math.random(),1/alpha); }
+
+const PROGRAMS=[
+  {name:'Insurer 1', retention:10e6, fireLimit:1e9, coins:0,    nwsOcc:100e6, nwsAgg:100e6, eqOcc:500e6, premium:51.27e6},
+  {name:'Insurer 2', retention:10e6, fireLimit:1e9, coins:0,    nwsOcc:100e6, nwsAgg:null,  eqOcc:1e9,   premium:54.10e6},
+  {name:'Insurer 3', retention:1e6,  fireLimit:1e9, coins:0.30, nwsOcc:100e6, nwsAgg:100e6, eqOcc:1e9,   premium:59.41e6},
+];
+
 function simulate(){
-  const lam=+document.getElementById('s_fire').value;
-  const sevScale=+document.getElementById('s_sev').value;
-  const eqLik=+document.getElementById('s_eq').value/100;
-  const N=+document.getElementById('s_n').value;
+  const lam=+document.getElementById('s_fire').value, sevScale=+document.getElementById('s_sev').value;
+  const eqLik=+document.getElementById('s_eq').value/100, N=+document.getElementById('s_n').value;
   const totals=new Float64Array(N);
-  // EQ frequency: redistribute around chosen P(at least one)
+  const kept=PROGRAMS.map(()=>new Float64Array(N));   // retained loss per program per year
   for(let y=0;y<N;y++){
     let t=0;
-    if(perils.fire){ const k=poisson(lam); for(let i=0;i<k;i++){ t+=Math.exp(FIRE_MU+FIRE_SIG*randn())*sevScale; } }
-    if(perils.nws){ const k=pick([2,3,4,5],[.4,.2,.2,.2]); for(let i=0;i<k;i++){ t+=paretoSample(794000,3.7); } }
-    if(perils.eq){
-      // P(0)=1-eqLik; remaining split 1/2/3 claims as 50/25/25 of eqLik
-      const k=Math.random()<eqLik ? pick([1,2,3],[.5,.25,.25]) : 0;
-      for(let i=0;i<k;i++){ t+=paretoSample(10670000,34.5); }
-    }
+    if(perils.fire){ const k=poisson(lam);
+      for(let i=0;i<k;i++){ const x=Math.exp(FIRE_MU+FIRE_SIG*randn())*sevScale; t+=x;
+        PROGRAMS.forEach((p,j)=>{ kept[j][y]+=Math.min(x,p.retention)
+          +Math.min(Math.max(0,x-p.retention),p.fireLimit)*p.coins
+          +Math.max(0,x-p.retention-p.fireLimit); }); } }
+    if(perils.nws){ const k=pick([2,3,4,5],[.4,.2,.2,.2]); const paid=PROGRAMS.map(()=>0);
+      for(let i=0;i<k;i++){ const x=paretoSample(794000,3.7); t+=x;
+        PROGRAMS.forEach((p,j)=>{ const pd=Math.min(x,p.nwsOcc); paid[j]+=pd; kept[j][y]+=x-pd; }); }
+      PROGRAMS.forEach((p,j)=>{ if(p.nwsAgg&&paid[j]>p.nwsAgg) kept[j][y]+=paid[j]-p.nwsAgg; }); }
+    if(perils.eq){ const k=Math.random()<eqLik?pick([1,2,3],[.5,.25,.25]):0;
+      for(let i=0;i<k;i++){ const x=paretoSample(10670000,34.5); t+=x;
+        PROGRAMS.forEach((p,j)=>{ kept[j][y]+=Math.max(0,x-p.eqOcc); }); } }
     totals[y]=t;
   }
-  return totals;
+  return {totals,kept};
 }
 
 function quantile(sorted,q){ const pos=(sorted.length-1)*q; const b=Math.floor(pos); return sorted[b]+(sorted[b+1]-sorted[b]||0)*(pos-b); }
 function fmt(x){ if(x>=1e9)return '$'+(x/1e9).toFixed(2)+'B'; if(x>=1e6)return '$'+(x/1e6).toFixed(1)+'M'; if(x>=1e3)return '$'+(x/1e3).toFixed(0)+'K'; return '$'+x.toFixed(0); }
 function fmtM(x){ return (x/1e6).toFixed(1); }
 
-const PROGRAMS=[
-  {name:'Insurer 1', retention:10e6, fireLimit:1e9, coins:0, nwsCap:100e6, eqCap:500e6, premium:51.27e6},
-  {name:'Insurer 2', retention:10e6, fireLimit:1e9, coins:0, nwsCap:100e6, eqCap:1e9, premium:54.10e6},
-  {name:'Insurer 3', retention:1e6, fireLimit:1e9, coins:0.30, nwsCap:100e6, eqCap:1e9, premium:59.41e6},
-];
-
 let chart;
-function render(totals){
+function render(totals, kept){
   const sorted=Float64Array.from(totals).sort();
   const mean=totals.reduce((a,b)=>a+b,0)/totals.length;
   const p95=quantile(sorted,.95), p99=quantile(sorted,.99), max=sorted[sorted.length-1];
@@ -226,7 +230,7 @@ function render(totals){
   document.getElementById('ch_n').textContent=totals.length.toLocaleString()+' simulated years';
 
   // ---- program table (independent of chart) ----
-  renderTable(totals);
+  renderTable(kept);
 
   // ---- histogram (chart may fail if Chart.js CDN unavailable; never block the rest) ----
   try{ renderChart(totals, p99); }catch(e){ /* chart unavailable */ }
@@ -250,16 +254,11 @@ function renderChart(totals, p99){
   });
 }
 
-function renderTable(totals){
+function renderTable(kept){
   const tb=document.querySelector('#progTable tbody'); tb.innerHTML='';
-  const rows=PROGRAMS.map(pr=>{
-    let retSum=0, tail=[];
-    for(const v of totals){
-      let r=Math.min(v,pr.retention)+Math.max(0,v-pr.retention)*pr.coins+Math.max(0,v-pr.retention-pr.fireLimit);
-      retSum+=r; tail.push(r);
-    }
-    const avg=retSum/totals.length;
-    tail.sort((a,b)=>a-b);
+  const rows=PROGRAMS.map((pr,j)=>{
+    const tail=Array.from(kept[j]).sort((a,b)=>a-b);
+    const avg=tail.reduce((a,b)=>a+b,0)/tail.length;
     const cut=Math.floor(tail.length*0.95);
     const tvar=tail.slice(cut).reduce((a,b)=>a+b,0)/Math.max(1,tail.length-cut);
     return {name:pr.name, premium:pr.premium, avg, tvar, tcor:avg+pr.premium};
@@ -278,7 +277,7 @@ function renderTable(totals){
   });
 }
 
-function run(){ render(simulate()); }
+function run(){ const r=simulate(); render(r.totals, r.kept); }
 
 // wire controls
 function bind(id,valId,fmtFn){ const s=document.getElementById(id),v=document.getElementById(valId); s.addEventListener('input',()=>{v.textContent=fmtFn(s.value); run();}); }

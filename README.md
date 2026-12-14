@@ -13,9 +13,9 @@ historical claims across Fire, Named Windstorm, and Earthquake perils.
 ## What this does
 
 1. **Loads & cleans** a historical loss run (trended ultimate losses by peril and location).
-2. **Fits severity distributions** to fire losses — Lognormal vs. Gamma vs. Pareto —
+2. **Fits severity distributions** to fire losses (Lognormal vs. Gamma vs. Pareto)
    and selects the best fit using **AIC** and the **Kolmogorov-Smirnov** goodness-of-fit test.
-   *Result: Lognormal (AIC 6,880; KS p = 0.43 — the only candidate that passes).*
+   *Result: Lognormal (AIC 6,880; KS p = 0.43, the only candidate that passes).*
 3. **Runs a 100,000-year Monte Carlo simulation** of annual aggregate losses:
    - **Fire:** Poisson(λ = 15) frequency × fitted Lognormal severity.
    - **NWS / EQ:** discrete catastrophe-model frequencies × Pareto severities
@@ -34,7 +34,7 @@ historical claims across Fire, Named Windstorm, and Earthquake perils.
 | 95th-percentile annual total loss | **~$48M** |
 | Selected fire severity model | **Lognormal** |
 | Most cost-efficient program (lowest TCOR) | **Insurer 1** |
-| Best tail protection (lowest TVaR) | **Insurer 2 / 3** |
+| Best tail protection (lowest TVaR) | **Insurer 3** |
 
 The analysis shows why a median-based view understates risk: earthquake and
 windstorm losses are heavy-tailed, so a **tail metric (TVaR)** is needed to
@@ -42,9 +42,9 @@ choose a program that protects against rare but catastrophic years.
 
 ## Files
 
-- `cat_loss_model.py` — the full analysis (load → fit → simulate → compare → plot)
-- `Loss_Run_20241231.xlsx` — historical loss data
-- `exhibit_losses_by_peril.png` — simulated loss-distribution exhibit
+- `cat_loss_model.py`: the full analysis (load → fit → simulate → compare → plot)
+- `Loss_Run_20241231.xlsx`: historical loss data (not included; confidential). Place it next to the script to run.
+- `exhibit_losses_by_peril.png`: simulated loss-distribution exhibit
 
 ## Run it
 
@@ -57,5 +57,5 @@ python cat_loss_model.py
 
 *Methodology note: severity fitting and aggregate-loss simulation follow standard
 actuarial practice (collective risk model). The insurance-layer logic is a
-simplified per-occurrence approximation suitable for portfolio-level program
+per-occurrence model (retentions and limits applied to each loss) suitable for portfolio-level program
 comparison.*
