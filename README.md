@@ -8,6 +8,10 @@ portfolio's annual catastrophe losses and recommends the most cost-effective
 insurance program on a risk-adjusted basis. Built from a real loss run of 240+
 historical claims across Fire, Named Windstorm, and Earthquake perils.
 
+**[Live Interactive Simulator](https://ariel-far.github.io/Catastrophe-Loss-Modeling-Insurance-Program/risk_simulator.html)** &middot;
+**[Case Study PDF](Ariel_Farzan_Case_Study.pdf)** &middot;
+**[Web Case Study](case_study.html)**
+
 ---
 
 ## What this does
@@ -39,6 +43,16 @@ historical claims across Fire, Named Windstorm, and Earthquake perils.
 The analysis shows why a median-based view understates risk: earthquake and
 windstorm losses are heavy-tailed, so a **tail metric (TVaR)** is needed to
 choose a program that protects against rare but catastrophic years.
+
+## Model assumptions & limitations
+
+- **Perils are modeled as independent.** Fire, NWS, and EQ frequencies and severities are simulated separately and
+  summed; the model does not capture correlation between perils (e.g., a regional event affecting more than one line).
+- **Historical parameters are treated as stationary.** The Poisson frequency and fitted Lognormal severity are held
+  fixed at their historical/CAT-model values for all 100,000 simulated years, with no trend, inflation, or climate
+  adjustment applied going forward.
+- **No post-catastrophe demand surge.** Severity does not increase after a large simulated event, even though repair
+  costs typically rise in the aftermath of a major regional catastrophe (materials and labor scarcity).
 
 ## Files
 

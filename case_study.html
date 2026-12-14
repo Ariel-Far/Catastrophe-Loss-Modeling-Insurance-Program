@@ -297,11 +297,11 @@
 
     <!-- SIGNATURE: RESOLUTION -->
     <div class="section-label"><span class="num">v.</span>The Decision</div>
-    <div class="sec-title">Three stakeholders, three answers, and the metric that broke the tie</div>
+    <div class="sec-title">A two-way tension, and the metric that broke the tie</div>
     <div class="resolve">
       <div class="resolve-head">
-        <div class="t">Each mandate, followed honestly, points somewhere different</div>
-        <div class="s">The same data supports three defensible and conflicting recommendations.</div>
+        <div class="t">The CFO and the broker converge on one program; the risk manager wants the other</div>
+        <div class="s">Insurer 2 is never the answer, under any of the three mandates: it costs more than Insurer 1 for almost no reduction in average retained loss.</div>
       </div>
       <div class="resolve-grid">
         <div class="pcol">
@@ -351,23 +351,53 @@
     <!-- INSIGHT -->
     <div class="insight">
       <div class="ih">Why this is the part that matters</div>
-      <p>A lower average is not a lower risk. The same loss data justified three different programs depending on which
-      question you asked, and a non-technical decision-maker can drown in that ambiguity. <b>The job wasn't to run the
-      simulation; it was to give the client a clear, defensible answer and show them precisely what they were buying with
-      every premium dollar.</b> That translation, from heavy-tailed distributions to a decision a CFO can sign off on, is the work.</p>
+      <p>A lower average is not a lower risk. Insurer 2 is economically dominated: +$2.8M of premium over Insurer 1 buys
+      essentially the same average retained loss and only a marginal TVaR improvement, so it never wins under any mandate.
+      The real decision is between Insurer 1 and Insurer 3, and a non-technical decision-maker can drown in that framing.
+      <b>The job wasn't to run the simulation; it was to give the client a clear, defensible answer and show them precisely
+      what they were buying with every premium dollar.</b> That translation, from heavy-tailed distributions to a decision
+      a CFO can sign off on, is the work.</p>
+    </div>
+
+  </div>
+
+  </div>
+</div>
+
+<!-- ============ PAGE 4 ============ -->
+<div class="page">
+  <div class="body" style="padding-top:38px;">
+
+    <div class="section-label"><span class="num">vii.</span>The Follow-Up Ask</div>
+    <div class="sec-title">Pricing the removed NWS aggregate</div>
+    <p class="prose" style="margin-bottom:14px;">After the recommendation, the risk manager asked whether Insurer 1 would
+    drop the $100M annual aggregate on NWS (keeping the $100M per-occurrence limit) "for the right price." I re-ran the
+    simulation with the aggregate removed to isolate exactly what that change is worth.</p>
+
+    <div class="stats" style="margin-bottom:16px;">
+      <div class="stat"><div class="v" style="font-size:19px;">1-in-20,000+</div><div class="l">Years the aggregate even binds, at the given frequency/severity</div></div>
+      <div class="stat"><div class="v">~$100</div><div class="l">Expected annual cost to the insurer if removed</div></div>
+      <div class="stat"><div class="v">$13.3<small>M</small></div><div class="l">Worst single-year cost to the insurer, in 2M simulated years</div></div>
+      <div class="stat"><div class="v">+$0.1<small>M</small></div><div class="l">Premium I'd recommend charging for it</div></div>
+    </div>
+
+    <div class="insight">
+      <div class="ih">Why a small number is the right number</div>
+      <p>Given the brief's NWS frequency (2–5 claims, capped at 5 per year) and severity (Pareto, mean $794K, CV 3.7), the
+      $100M per-occurrence limit already absorbs almost every individual claim; it takes several simultaneous large claims
+      in one year to breach the $100M aggregate on top of that. The expected incremental cost to Insurer 1 of dropping the
+      aggregate is a few hundred dollars a year, but the tail isn't zero, so the honest price isn't zero either. I'd
+      recommend <b>+$0.1M</b> (the smallest increment the brief allows), which prices in model and parameter uncertainty
+      rather than the thin expected loss cost alone: enough to show the ask wasn't free, without padding a number the
+      simulation doesn't support.</p>
     </div>
 
   </div>
 
   <div class="foot">
-    <div class="fl"><b>Methodology, in brief.</b> Severity fitting via maximum likelihood with AIC / Kolmogorov–Smirnov selection;
-    collective-risk Monte Carlo over 100,000 simulated years; program stress-testing on retained loss, Total Cost of Risk, and
-    Tail Value at Risk. Originated as a Runner-Up analysis in the Aon-sponsored UCLA Bruin Actuarial Society Case Competition;
-    independently rebuilt and extended in Python. Full code and data available on request.</div>
-    <div class="fr">
-      <div class="nm">Ariel Farzan</div>
-      <div class="ct">ArielFarzan@ucla.edu · (213) 477-4750</div>
-    </div>
+    <div class="fl"><b>Note on this estimate.</b> Priced from a 2,000,000-year Monte Carlo re-run of the NWS peril only,
+    holding the brief's stated frequency/severity assumptions fixed. A thinner tail event than modeled here, or correlated
+    NWS seasons, would raise this price; I'd revisit it if the broker's CAT team has updated storm-clustering assumptions.</div>
   </div>
 </div>
 

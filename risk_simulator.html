@@ -158,8 +158,9 @@
         <thead><tr><th>Program</th><th class="r">Premium</th><th class="r">Avg Retained</th><th class="r">TVaR 95%</th><th class="r">Total Cost of Risk</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="note">Recommendation logic is live: the program with the lowest <b>Total Cost of Risk</b> is flagged automatically.
-      Stress the assumptions hard enough and the optimal program changes, which is the whole point of modeling the tail.</div>
+      <div class="note">Two lenses, badged live: lowest <b>Total Cost of Risk</b> (cash-efficient on average) and lowest
+      <b>Tail Value at Risk</b> (best-protected in a bad year) rarely agree, and that's the point. There's no single
+      "optimal" program here without picking which risk you care about more.</div>
     </div>
   </div>
 
@@ -268,7 +269,7 @@ function renderTable(kept){
   const minAvg=Math.min(...rows.map(r=>r.avg));
   rows.forEach(r=>{
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td><b>${r.name}</b>${r.tcor===minTcor?'<span class="rec-badge">Recommended</span>':''}</td>
+    tr.innerHTML=`<td><b>${r.name}</b>${r.tcor===minTcor?'<span class="rec-badge">Lowest TCOR</span>':''}${r.tvar===minTvar?'<span class="rec-badge" style="background:#FDEFDD;color:#9a6a1f;">Lowest Tail Risk</span>':''}</td>
       <td class="r mono">${fmt(r.premium)}</td>
       <td class="r mono ${r.avg===minAvg?'best':''}">${fmt(r.avg)}</td>
       <td class="r mono ${r.tvar===minTvar?'best':''}">${fmt(r.tvar)}</td>
